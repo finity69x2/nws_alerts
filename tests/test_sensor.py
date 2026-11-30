@@ -1,27 +1,17 @@
 """Test NWS Alerts Sensors."""
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.nws_alerts.const import DOMAIN
 from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN
 from homeassistant.helpers import entity_registry as er
-from tests.const import CONFIG_DATA
+from tests.conftest import setup_integration
 
 pytestmark = pytest.mark.asyncio
 
 
 async def test_sensor(hass, mock_api):
     """Test sensors."""
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        title="NWS Alerts",
-        data=CONFIG_DATA,
-    )
-
-    entry.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await setup_integration(hass)
 
     assert "nws_alerts" in hass.config.components
 

@@ -12,17 +12,10 @@ pytestmark = pytest.mark.asyncio
 
 
 @pytest.mark.parametrize(
-    ("input", "step_id", "title", "data"),
+    ("menu_steps", "user_input"),
     [
         (
-            {
-                "name": "Testing Alerts",
-                "zone_id": "AZZ540,AZC013",
-                "interval": 5,
-                "timeout": 120,
-            },
-            "zone",
-            "Testing Alerts",
+            ["zone"],
             {
                 "name": "Testing Alerts",
                 "zone_id": "AZZ540,AZC013",
@@ -30,60 +23,8 @@ pytestmark = pytest.mark.asyncio
                 "timeout": 120,
             },
         ),
-    ],
-)
-async def test_form_zone(
-    input,
-    step_id,
-    title,
-    data,
-    hass,
-):
-    """Test we get the form."""
-    await setup.async_setup_component(hass, "persistent_notification", {})
-    with patch("custom_components.nws_alerts.config_flow._get_zone_list", return_value=None):
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
-        assert result["type"] == FlowResultType.MENU
-        # assert result["title"] == title_1
-
-    with (
-        patch(
-            "custom_components.nws_alerts.async_setup_entry",
-            return_value=True,
-        ) as mock_setup_entry,
-        patch("custom_components.nws_alerts.config_flow._get_zone_list", return_value=None),
-    ):
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {"next_step_id": "zone"}
-        )
-        await hass.async_block_till_done()
-
-        assert result["type"] == FlowResultType.FORM
-
-        result2 = await hass.config_entries.flow.async_configure(result["flow_id"], input)
-
-        assert result2["type"] == "create_entry"
-        assert result2["title"] == title
-        assert result2["data"] == data
-
-        await hass.async_block_till_done()
-        assert len(mock_setup_entry.mock_calls) == 1
-
-
-@pytest.mark.parametrize(
-    ("input", "step_id", "title", "data"),
-    [
         (
-            {
-                "name": "Testing Alerts",
-                "gps_loc": "123,-456",
-                "interval": 5,
-                "timeout": 120,
-            },
-            "gps_loc",
-            "Testing Alerts",
+            ["gps", "gps_loc"],
             {
                 "name": "Testing Alerts",
                 "gps_loc": "123,-456",
@@ -93,21 +34,9 @@ async def test_form_zone(
         ),
     ],
 )
-async def test_form_gps(
-    input,
-    step_id,
-    title,
-    data,
-    hass,
-):
-    """Test we get the form."""
+async def test_config_flow(hass, menu_steps, user_input):
+    """Test config flow for zone and GPS location paths."""
     await setup.async_setup_component(hass, "persistent_notification", {})
-    with patch("custom_components.nws_alerts.config_flow._get_zone_list", return_value=None):
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
-        assert result["type"] == FlowResultType.MENU
-        # assert result["title"] == title_1
 
     with (
         patch(
@@ -116,23 +45,29 @@ async def test_form_gps(
         ) as mock_setup_entry,
         patch("custom_components.nws_alerts.config_flow._get_zone_list", return_value=None),
     ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": config_entries.SOURCE_USER}
+        )
+        assert result["type"] == FlowResultType.MENU
+
+        for step in menu_steps[:-1]:
+            result = await hass.config_entries.flow.async_configure(
+                result["flow_id"], {"next_step_id": step}
+            )
+            await hass.async_block_till_done()
+            assert result["type"] == FlowResultType.MENU
+
         result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {"next_step_id": "gps"}
+            result["flow_id"], {"next_step_id": menu_steps[-1]}
         )
         await hass.async_block_till_done()
-
-        assert result["type"] == FlowResultType.MENU
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {"next_step_id": "gps_loc"}
-        )
-
         assert result["type"] == FlowResultType.FORM
 
-        result2 = await hass.config_entries.flow.async_configure(result["flow_id"], input)
+        result2 = await hass.config_entries.flow.async_configure(result["flow_id"], user_input)
 
-        assert result2["type"] == "create_entry"
-        assert result2["title"] == title
-        assert result2["data"] == data
+        assert result2["type"] == FlowResultType.CREATE_ENTRY
+        assert result2["title"] == user_input["name"]
+        assert result2["data"] == user_input
 
         await hass.async_block_till_done()
         assert len(mock_setup_entry.mock_calls) == 1

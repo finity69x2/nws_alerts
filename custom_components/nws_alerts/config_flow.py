@@ -39,20 +39,31 @@ JSON_ID = "id"
 _LOGGER = logging.getLogger(__name__)
 MENU_OPTIONS = ["zone", "gps"]
 MENU_GPS = ["gps_loc", "gps_tracker"]
+BASE_DEFAULTS: dict[str, Any] = {
+    CONF_NAME: DEFAULT_NAME,
+    CONF_INTERVAL: DEFAULT_INTERVAL,
+    CONF_TIMEOUT: DEFAULT_TIMEOUT,
+}
 
 
-def _get_schema_zone(hass: Any, user_input: dict, default_dict: dict) -> Any:
-    """Get a schema using the default_dict as a backup."""
-    if user_input is None:
-        user_input = {}
+def _build_schema(
+    user_input: dict[str, Any] | None,
+    default_dict: dict[str, Any],
+    primary_key: str,
+    primary_validator: Any,
+    primary_fallback: Any = None,
+) -> vol.Schema:
+    """Build a config/options schema with a mode-specific primary field and shared options."""
+    user_input = user_input or {}
 
-    def _get_default(key):
-        """Get default value for key."""
-        return user_input.get(key, default_dict.get(key))
+    def _get_default(key: str, fallback: Any = None) -> Any:
+        return user_input.get(key, default_dict.get(key, fallback))
 
     return vol.Schema(
         {
-            vol.Required(CONF_ZONE_ID, default=_get_default(CONF_ZONE_ID)): str,
+            vol.Required(
+                primary_key, default=_get_default(primary_key, primary_fallback)
+            ): primary_validator,
             vol.Optional(CONF_NAME, default=_get_default(CONF_NAME)): str,
             vol.Optional(CONF_INTERVAL, default=_get_default(CONF_INTERVAL)): int,
             vol.Optional(CONF_TIMEOUT, default=_get_default(CONF_TIMEOUT)): int,
@@ -60,43 +71,24 @@ def _get_schema_zone(hass: Any, user_input: dict, default_dict: dict) -> Any:
     )
 
 
-def _get_schema_gps(hass: Any, user_input: dict, default_dict: dict) -> Any:
-    """Get a schema using the default_dict as a backup."""
-    if user_input is None:
-        user_input = {}
-
-    def _get_default(key):
-        """Get default value for key."""
-        return user_input.get(key, default_dict.get(key))
-
-    return vol.Schema(
-        {
-            vol.Required(CONF_GPS_LOC, default=_get_default(CONF_GPS_LOC)): str,
-            vol.Optional(CONF_NAME, default=_get_default(CONF_NAME)): str,
-            vol.Optional(CONF_INTERVAL, default=_get_default(CONF_INTERVAL)): int,
-            vol.Optional(CONF_TIMEOUT, default=_get_default(CONF_TIMEOUT)): int,
-        }
-    )
+def _get_schema_zone(hass: Any, user_input: dict | None, default_dict: dict) -> vol.Schema:
+    """Get a zone schema using default_dict as a backup."""
+    return _build_schema(user_input, default_dict, CONF_ZONE_ID, str)
 
 
-def _get_schema_tracker(hass: Any, user_input: dict, default_dict: dict) -> Any:
-    """Get a schema using the default_dict as a backup."""
-    if user_input is None:
-        user_input = {}
+def _get_schema_gps(hass: Any, user_input: dict | None, default_dict: dict) -> vol.Schema:
+    """Get a GPS schema using default_dict as a backup."""
+    return _build_schema(user_input, default_dict, CONF_GPS_LOC, str)
 
-    def _get_default(key: str, fallback_default: Any = None) -> str | None:
-        """Get default value for key."""
-        return user_input.get(key, default_dict.get(key, fallback_default))
 
-    return vol.Schema(
-        {
-            vol.Required(CONF_TRACKER, default=_get_default(CONF_TRACKER, "(none)")): vol.In(
-                _get_entities(hass, TRACKER_DOMAIN)
-            ),
-            vol.Optional(CONF_NAME, default=_get_default(CONF_NAME)): str,
-            vol.Optional(CONF_INTERVAL, default=_get_default(CONF_INTERVAL)): int,
-            vol.Optional(CONF_TIMEOUT, default=_get_default(CONF_TIMEOUT)): int,
-        }
+def _get_schema_tracker(hass: Any, user_input: dict | None, default_dict: dict) -> vol.Schema:
+    """Get a tracker schema using default_dict as a backup."""
+    return _build_schema(
+        user_input,
+        default_dict,
+        CONF_TRACKER,
+        vol.In(_get_entities(hass, TRACKER_DOMAIN)),
+        primary_fallback="(none)",
     )
 
 
@@ -140,15 +132,10 @@ async def _get_zone_list(self) -> str | None:
         if r.status == 200:
             data = await r.json()
 
-    zone_list = []
-    if data is not None:
-        if "features" in data:
-            x = 0
-            while len(data[JSON_FEATURES]) > x:
-                zone_list.append(data[JSON_FEATURES][x][JSON_PROPERTIES][JSON_ID])
-                x += 1
-            _LOGGER.debug("Zones list: %s", zone_list)
-            return ",".join(str(x) for x in zone_list)  # convert list to str
+    if data is not None and JSON_FEATURES in data:
+        zone_list = [feature[JSON_PROPERTIES][JSON_ID] for feature in data[JSON_FEATURES]]
+        _LOGGER.debug("Zones list: %s", zone_list)
+        return ",".join(str(zone) for zone in zone_list)
     return None
 
 
@@ -184,84 +171,53 @@ class NWSAlertsFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         """Handle the flow initialized by the user."""
         return self.async_show_menu(step_id="gps", menu_options=MENU_GPS)
 
-    async def async_step_gps_tracker(self, user_input={}):
+    async def _async_handle_step(
+        self,
+        step_id: str,
+        schema_fn: Any,
+        user_input: dict[str, Any] | None,
+        extra_defaults: dict[str, Any] | None = None,
+        description_placeholders: dict[str, str] | None = None,
+    ) -> ConfigFlowResult:
+        """Handle a configuration step or render its form."""
+        self._errors = {}
+        if user_input is not None:
+            self._data.update(user_input)
+            return self.async_create_entry(title=self._data[CONF_NAME], data=self._data)
+
+        defaults = {**BASE_DEFAULTS, **(extra_defaults or {})}
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=schema_fn(self.hass, user_input, defaults),
+            errors=self._errors,
+            description_placeholders=description_placeholders,
+        )
+
+    async def async_step_gps_tracker(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Handle a flow for device trackers."""
-        self._errors = {}
-        if user_input is not None:
-            self._data.update(user_input)
-            return self.async_create_entry(title=self._data[CONF_NAME], data=self._data)
-        return await self._show_config_gps_tracker(user_input)
+        return await self._async_handle_step("gps_tracker", _get_schema_tracker, user_input)
 
-    async def _show_config_gps_tracker(self, user_input):
-        """Show the configuration form to edit location data."""
-
-        # Defaults
-        defaults = {
-            CONF_NAME: DEFAULT_NAME,
-            CONF_INTERVAL: DEFAULT_INTERVAL,
-            CONF_TIMEOUT: DEFAULT_TIMEOUT,
-        }
-
-        return self.async_show_form(
-            step_id="gps_tracker",
-            data_schema=_get_schema_tracker(self.hass, user_input, defaults),
-            errors=self._errors,
+    async def async_step_gps_loc(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Handle a flow initialized by the user."""
+        gps_loc = f"{self.hass.config.latitude},{self.hass.config.longitude}"
+        return await self._async_handle_step(
+            "gps_loc", _get_schema_gps, user_input, {CONF_GPS_LOC: gps_loc}
         )
 
-    async def async_step_gps_loc(self, user_input={}):
+    async def async_step_zone(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Handle a flow initialized by the user."""
-        lat = self.hass.config.latitude
-        lon = self.hass.config.longitude
-        self._errors = {}
-        self._gps_loc = f"{lat},{lon}"
-
-        if user_input is not None:
-            self._data.update(user_input)
-            return self.async_create_entry(title=self._data[CONF_NAME], data=self._data)
-        return await self._show_config_gps_loc(user_input)
-
-    async def _show_config_gps_loc(self, user_input):
-        """Show the configuration form to edit location data."""
-
-        # Defaults
-        defaults = {
-            CONF_NAME: DEFAULT_NAME,
-            CONF_INTERVAL: DEFAULT_INTERVAL,
-            CONF_TIMEOUT: DEFAULT_TIMEOUT,
-            CONF_GPS_LOC: self._gps_loc,
-        }
-
-        return self.async_show_form(
-            step_id="gps_loc",
-            data_schema=_get_schema_gps(self.hass, user_input, defaults),
-            errors=self._errors,
-        )
-
-    async def async_step_zone(self, user_input={}):
-        """Handle a flow initialized by the user."""
-        self._errors = {}
-        self._zone_list = await _get_zone_list(self)
-
-        if user_input is not None:
-            self._data.update(user_input)
-            return self.async_create_entry(title=self._data[CONF_NAME], data=self._data)
-        return await self._show_config_zone(user_input)
-
-    async def _show_config_zone(self, user_input):
-        """Show the configuration form to edit location data."""
-
-        # Defaults
-        defaults = {
-            CONF_NAME: DEFAULT_NAME,
-            CONF_INTERVAL: DEFAULT_INTERVAL,
-            CONF_TIMEOUT: DEFAULT_TIMEOUT,
-            CONF_ZONE_ID: self._zone_list,
-        }
-
-        return self.async_show_form(
-            step_id="zone",
-            data_schema=_get_schema_zone(self.hass, user_input, defaults),
-            errors=self._errors,
+        zone_list = await _get_zone_list(self)
+        return await self._async_handle_step(
+            "zone",
+            _get_schema_zone,
+            user_input,
+            {CONF_ZONE_ID: zone_list},
             description_placeholders={"id_url": ID_URL},
         )
 
@@ -270,6 +226,13 @@ class NWSAlertsFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(config_entry):
         """Display options flow."""
         return NWSAlertsOptionsFlow(config_entry)
+
+
+_OPTIONS_FORM_MAP = (
+    (CONF_GPS_LOC, "gps_loc", _get_schema_gps, None),
+    (CONF_ZONE_ID, "zone", _get_schema_zone, {"id_url": ID_URL}),
+    (CONF_TRACKER, "gps_tracker", _get_schema_tracker, None),
+)
 
 
 class NWSAlertsOptionsFlow(config_entries.OptionsFlow):
@@ -281,60 +244,40 @@ class NWSAlertsOptionsFlow(config_entries.OptionsFlow):
         self._data = dict(config_entry.data)
         self._errors = {}
 
+    async def _async_handle_options_step(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Save submitted options or show the appropriate options form."""
+        self._errors = {}
+        if user_input is not None:
+            self._data.update(user_input)
+            return self.async_create_entry(title="", data=self._data)
+        return await self._show_options_form(user_input)
+
     async def async_step_init(self, user_input=None):
-        """Manage Mail and Packages options."""
-        if user_input is not None:
-            self._data.update(user_input)
-            return self.async_create_entry(title="", data=self._data)
-        return await self._show_options_form(user_input)
+        """Manage NWS Alerts options."""
+        return await self._async_handle_options_step(user_input)
 
-    async def async_step_gps_loc(self, user_input={}):
-        """Handle a flow initialized by the user."""
-        self._errors = {}
+    async def async_step_gps_loc(self, user_input=None):
+        """Handle GPS location options."""
+        return await self._async_handle_options_step(user_input)
 
-        if user_input is not None:
-            self._data.update(user_input)
-            return self.async_create_entry(title="", data=self._data)
-        return await self._show_options_form(user_input)
+    async def async_step_gps_tracker(self, user_input=None):
+        """Handle device tracker options."""
+        return await self._async_handle_options_step(user_input)
 
-    async def async_step_gps_tracker(self, user_input={}):
-        """Handle a flow initialized by the user."""
-        self._errors = {}
-
-        if user_input is not None:
-            self._data.update(user_input)
-            return self.async_create_entry(title="", data=self._data)
-        return await self._show_options_form(user_input)
-
-    async def async_step_zone(self, user_input={}):
-        """Handle a flow initialized by the user."""
-        self._errors = {}
-
-        if user_input is not None:
-            self._data.update(user_input)
-            return self.async_create_entry(title="", data=self._data)
-        return await self._show_options_form(user_input)
+    async def async_step_zone(self, user_input=None):
+        """Handle zone options."""
+        return await self._async_handle_options_step(user_input)
 
     async def _show_options_form(self, user_input):
         """Show the configuration form to edit location data."""
-
-        if CONF_GPS_LOC in self.config.data:
-            return self.async_show_form(
-                step_id="gps_loc",
-                data_schema=_get_schema_gps(self.hass, user_input, self._data),
-                errors=self._errors,
-            )
-        if CONF_ZONE_ID in self.config.data:
-            return self.async_show_form(
-                step_id="zone",
-                data_schema=_get_schema_zone(self.hass, user_input, self._data),
-                errors=self._errors,
-                description_placeholders={"id_url": ID_URL},
-            )
-        if CONF_TRACKER in self.config.data:
-            return self.async_show_form(
-                step_id="gps_tracker",
-                data_schema=_get_schema_tracker(self.hass, user_input, self._data),
-                errors=self._errors,
-            )
+        for config_key, step_id, schema_fn, placeholders in _OPTIONS_FORM_MAP:
+            if config_key in self.config.data:
+                return self.async_show_form(
+                    step_id=step_id,
+                    data_schema=schema_fn(self.hass, user_input, self._data),
+                    errors=self._errors,
+                    description_placeholders=placeholders,
+                )
         return None

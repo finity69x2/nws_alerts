@@ -1,17 +1,21 @@
 """Fixtures for tests."""
 
 import pathlib
+from typing import Any
 from unittest.mock import patch
 
 from aioresponses import aioresponses
 import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.nws_alerts.const import API_ENDPOINT, DOMAIN
+from tests.const import CONFIG_DATA, CONFIG_DATA_3
 
 pytest_plugins = "pytest_homeassistant_custom_component"
 
-API_URL = "https://api.weather.gov"
-COUNT_URL = "https://api.weather.gov/alerts/active/count"
-ZONE_URL = "https://api.weather.gov/alerts/active?zone=AZZ540,AZC013"
-POINT_URL = "https://api.weather.gov/alerts/active?point=123,-456"
+COUNT_URL = f"{API_ENDPOINT}/alerts/active/count"
+ZONE_URL = f"{API_ENDPOINT}/alerts/active?zone={CONFIG_DATA['zone_id']}"
+POINT_URL = f"{API_ENDPOINT}/alerts/active?point={CONFIG_DATA_3['gps_loc']}"
 
 
 # This fixture enables loading custom integrations in all tests.
@@ -33,21 +37,6 @@ def skip_notifications_fixture():
         patch("homeassistant.components.persistent_notification.async_dismiss"),
     ):
         yield
-
-
-@pytest.fixture
-def aioclient_mock():
-    """Fixture to mock aioclient calls."""
-    with aioresponses() as mock_aiohttp:
-        mock_headers = {"content-type": "content-type: application/geo+json"}
-        mock_aiohttp.get(
-            API_URL,
-            status=200,
-            headers=mock_headers,
-            body={},
-        )
-
-        yield mock_aiohttp
 
 
 @pytest.fixture
@@ -75,23 +64,36 @@ def load_fixture(filename: str, integration: str | None = None) -> str:
 
 @pytest.fixture(name="mock_api")
 def mock_api(mock_aioclient):
-    """Load the charger data."""
-    mock_aioclient.get(
-        ZONE_URL,
-        status=200,
-        body=load_fixture("api.json"),
-        repeat=True,
+    """Mock NWS Alerts API responses."""
+    endpoints = (
+        (ZONE_URL, "api.json"),
+        (POINT_URL, "api.json"),
+        (COUNT_URL, "count_reply.json"),
     )
-    mock_aioclient.get(
-        POINT_URL,
-        status=200,
-        body=load_fixture("api.json"),
-        repeat=True,
-    )
-    mock_aioclient.get(
-        COUNT_URL,
-        status=200,
-        body=load_fixture("count_reply.json"),
-        repeat=True,
-    )
+    for url, fixture in endpoints:
+        mock_aioclient.get(
+            url,
+            status=200,
+            body=load_fixture(fixture),
+            repeat=True,
+        )
     return mock_aioclient
+
+
+async def setup_integration(
+    hass,
+    data: dict[str, Any] = CONFIG_DATA,
+    title: str = "NWS Alerts",
+    version: int = 1,
+) -> MockConfigEntry:
+    """Create and set up a MockConfigEntry for nws_alerts."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title=title,
+        data=data,
+        version=version,
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
