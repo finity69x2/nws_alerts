@@ -29,12 +29,13 @@ jobs:
 
   lint:
     runs-on: ubuntu-latest
-    name: Lint
+    name: Prek & Lint
     steps:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v6
-      - run: uvx ruff format --diff custom_components/ tests/
-      - run: uvx ruff check custom_components/ tests/
+        with:
+          python-version: "3.14"
+      - run: uvx prek run --all-files
 
   typecheck:
     runs-on: ubuntu-latest
@@ -52,6 +53,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     name: Test
+    needs: lint
     steps:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v6
