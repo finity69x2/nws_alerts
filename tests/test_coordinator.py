@@ -40,14 +40,14 @@ def _alerts_state(hass):
 
 
 async def _refresh_and_assert_failed(hass, coordinator, message):
-    """Refresh, then check the old data survived and the sensor went unavailable."""
+    """Refresh, then check the old data survived and the sensor stayed available."""
     before = dict(coordinator.data)
     await coordinator.async_refresh()
     await hass.async_block_till_done()
     assert coordinator.last_update_success is False
     assert message in str(coordinator.last_exception)
     assert coordinator.data == before
-    assert _alerts_state(hass) == "unavailable"
+    assert _alerts_state(hass) == "2"
 
 
 @pytest.mark.parametrize(

@@ -1,10 +1,13 @@
 """Test NWS Alerts Sensors."""
 
+from unittest.mock import AsyncMock, patch
+
 import pytest
 
 from custom_components.nws_alerts.const import COORDINATOR, DOMAIN
 from custom_components.nws_alerts.sensor import SENSOR_TYPES, NWSAlertSensor
 from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN
+from homeassistant.core import State
 from homeassistant.helpers import entity_registry as er
 from tests.conftest import setup_integration
 from tests.const import CONFIG_DATA_BAD
@@ -94,3 +97,24 @@ async def test_sensor_edge_cases(hass, mock_api):
     )
     bad_gps_sensor = NWSAlertSensor(hass, bad_gps_entry, SENSOR_TYPES["state"])
     assert bad_gps_sensor.device_info["name"] == "NWS Alerts (GPS: not_a_coordinate)"
+
+
+async def test_sensor_restore_state(hass, mock_api):
+    """Test RestoreEntity restores previous state and Alerts when coordinator has no data."""
+    entry = await setup_integration(hass, data=CONFIG_DATA_BAD)
+    coordinator = hass.data[DOMAIN][entry.entry_id][COORDINATOR]
+    coordinator.data = None
+
+    sensor = NWSAlertSensor(hass, entry, SENSOR_TYPES["state"])
+    sensor.hass = hass
+    restored_alerts = [{"Event": "Tornado Warning", "ID": "abc"}]
+    fake_last_state = State("sensor.nws_alerts_alerts", "1", {"Alerts": restored_alerts})
+
+    with patch.object(
+        sensor, "async_get_last_state", new_callable=AsyncMock, return_value=fake_last_state
+    ):
+        await sensor.async_added_to_hass()
+
+    assert sensor.available is True
+    assert sensor.state == "1"
+    assert sensor.extra_state_attributes["Alerts"] == restored_alerts

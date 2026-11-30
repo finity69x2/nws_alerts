@@ -1,7 +1,7 @@
 """nws_alert sensors."""
 
 import logging
-from typing import Final
+from typing import Any, Final
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntityDescription
 from homeassistant.config_entries import ConfigEntry
@@ -9,6 +9,7 @@ from homeassistant.const import ATTR_ATTRIBUTION, CONF_NAME
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceEntryType
 from homeassistant.helpers.entity import DeviceInfo
+from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import slugify
 
@@ -48,7 +49,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities(sensors, True)
 
 
-class NWSAlertSensor(CoordinatorEntity):
+class NWSAlertSensor(CoordinatorEntity, RestoreEntity):
     """Representation of a Sensor."""
 
     def __init__(
@@ -61,26 +62,42 @@ class NWSAlertSensor(CoordinatorEntity):
         super().__init__(hass.data[DOMAIN][entry.entry_id][COORDINATOR])
         self._config = entry
         self._key = sensor_description.key
+        self._restored_state: Any = None
+        self._restored_alerts: list[Any] | None = None
 
         self._attr_icon = sensor_description.icon
         self._attr_name = f"{entry.data[CONF_NAME]} {sensor_description.name}"
         self._attr_device_class = sensor_description.device_class
         self._attr_unique_id = f"{slugify(self._attr_name)}_{entry.entry_id}"
 
+    async def async_added_to_hass(self) -> None:
+        """Restore previous state on startup."""
+        await super().async_added_to_hass()
+        last_state = await self.async_get_last_state()
+        if last_state is not None and last_state.state not in ("unknown", "unavailable"):
+            self._restored_state = last_state.state
+            if self._key == "state" and "Alerts" in last_state.attributes:
+                self._restored_alerts = last_state.attributes["Alerts"]
+
     @property
-    def state(self) -> int | None:
+    def available(self) -> bool:
+        """Keep sensor available across transient API failures."""
+        return True
+
+    @property
+    def state(self) -> Any:
         """Return the state of the sensor."""
-        if self.coordinator.data is None:
-            return None
-        if self._key in self.coordinator.data:
+        if self.coordinator.data is not None and self._key in self.coordinator.data:
             return self.coordinator.data[self._key]
-        return None
+        return self._restored_state
 
     @property
     def extra_state_attributes(self):
         """Return the state message."""
-        attrs = {}
+        attrs: dict[str, Any] = {}
         if self.coordinator.data is None:
+            if self._key == "state" and self._restored_alerts is not None:
+                attrs["Alerts"] = self._restored_alerts
             return attrs
         if "alerts" in self.coordinator.data and self._key == "state":
             attrs["Alerts"] = self.coordinator.data["alerts"]
