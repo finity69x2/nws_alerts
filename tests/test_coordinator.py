@@ -4,11 +4,10 @@ import json
 from unittest.mock import patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.nws_alerts.const import COORDINATOR, DOMAIN
 from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN
-from tests.conftest import ZONE_URL, load_fixture
+from tests.conftest import ZONE_URL, load_fixture, setup_integration
 from tests.const import CONFIG_DATA
 
 pytestmark = pytest.mark.asyncio
@@ -27,10 +26,7 @@ PROBLEM_JSON = {
 
 async def _setup(hass, data):
     """Set the entry up against the repeating api.json mock and return its coordinator."""
-    entry = MockConfigEntry(domain=DOMAIN, title="NWS Alerts", data=data)
-    entry.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    entry = await setup_integration(hass, data=data)
     coordinator = hass.data[DOMAIN][entry.entry_id][COORDINATOR]
     assert coordinator.data["state"] == 2
     return coordinator
@@ -113,6 +109,14 @@ async def test_malformed_feature_is_skipped(hass, mock_api, caplog):
     assert {a["URL"] for a in coordinator.data["alerts"]} == {f["id"] for f in good["features"]}
     assert _alerts_state(hass) == "2"
     assert "Skipping this alert" in caplog.text
+
+
+async def test_http_error_fails_update(hass, mock_api):
+    """A non-200 HTTP response fails the update instead of reporting zero alerts."""
+    coordinator = await _setup(hass, CONFIG_DATA)
+    mock_api.clear()
+    mock_api.get(ZONE_URL, status=500, reason="Internal Server Error")
+    await _refresh_and_assert_failed(hass, coordinator, "Problem updating NWS data: (500)")
 
 
 async def test_tracker_without_coordinates_fails_update(hass, mock_api):

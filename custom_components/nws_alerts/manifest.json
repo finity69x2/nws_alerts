@@ -1,6 +1,7 @@
 {
     "domain": "nws_alerts",
     "name": "NWS Alerts",
+    "categories": ["weather_alerts.public_warnings"],
     "codeowners": ["@finity69x2"],
     "config_flow": true,
     "dependencies": [],

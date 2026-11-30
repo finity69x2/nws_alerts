@@ -12,10 +12,18 @@ from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import slugify
 
-from .const import ATTRIBUTION, CONF_GPS_LOC, CONF_TRACKER, CONF_ZONE_ID, COORDINATOR, DOMAIN
+from .const import (
+    ATTRIBUTION,
+    CONF_GPS_LOC,
+    CONF_TRACKER,
+    CONF_ZONE_ID,
+    COORDINATOR,
+    DEFAULT_ICON,
+    DOMAIN,
+)
 
 SENSOR_TYPES: Final[dict[str, SensorEntityDescription]] = {
-    "state": SensorEntityDescription(key="state", name="Alerts", icon="mdi:alert"),
+    "state": SensorEntityDescription(key="state", name="Alerts", icon=DEFAULT_ICON),
     "last_updated": SensorEntityDescription(
         name="Last Updated",
         key="last_updated",

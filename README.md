@@ -10,25 +10,29 @@ You can configure the integration to use your NWS Zone or County ID, your precis
 
 The integration presents the number of currently active alerts as the state of the sensor and lists many alert details as a list in the attributes of the sensor.
 
-The sensor that is created can be used in my ["NWS Alerts" package](https://github.com/finity69x2/nws_alerts/tree/a31ed70c568f942bb09306ee3580d25ba9811d5a/packages). Use the package appropriate for your version.
+The sensor that is created can be used in my ["NWS Alerts" packages](packages/). Use the package appropriate for your version.
 
-You can also display the generated alerts in your frontend. For example usage see [here](https://github.com/finity69x2/nws_alerts/blob/a31ed70c568f942bb09306ee3580d25ba9811d5a/lovelace/alerts_tab.yaml)
+You can also display the generated alerts in your frontend. For example usage see [lovelace/alerts_tab.yaml](lovelace/alerts_tab.yaml).
 
-Additionally, there is a very nice dashboard card created by another user (@seevee) for use in displaying the sensor data in your frontend. The card is located [here](https://github.com/seevee/weather_alerts_card) and can be installed into Home Assistant via HACS (search for "weather alerts card"). 
+Additionally, there is a very nice dashboard card created by another user (@seevee) for use in displaying the sensor data in your frontend. The card is located [here](https://github.com/seevee/weather_alerts_card) and can be installed into Home Assistant via the Marketplace (search for "weather alerts card"). 
 
-And just to clarify, I'm not the creator or maintainer of that card so any issues or feature requests should be directed to their Github page and not here.
+And just to clarify, I'm not the creator or maintainer of that card so any issues or feature requests should be directed to their GitHub page and not here.
 
 ## Installation:
 
-### HACS:
+### Home Assistant Marketplace (formerly HACS):
 
-- Open the HACS section of Home Assistant.
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=finity69x2&repository=nws_alerts&category=integration)
+
+Or install manually through the Marketplace UI:
+
+- Open the **Marketplace** section of Home Assistant.
 
 - Enter "NWS Alerts" into the search bar.
 
 - Look for "NWS Alerts" in the integrations section.
 
-- Click on the entry and then click the "Download" at the bottom right corner.
+- Click on the entry and then click "Download" at the bottom right corner.
 
 ### Manually:
 
@@ -37,7 +41,7 @@ And just to clarify, I'm not the creator or maintainer of that card so any issue
 - ```<config directory>/custom_components/nws_alerts/...```
 
 
-After installing the integration into Home Assistant either manually or via HACS you can then configure it using the instructions in the following section.
+After installing the integration into Home Assistant either manually or via the Marketplace you can then configure it using the instructions in the following section.
   
 ## Configuration:
 
@@ -48,7 +52,7 @@ Search for "NWS Alerts" in the list of integrations and follow the UI prompts to
 *** There are a few configuration method options to select from. Please see the following link to help you decide which option to use: https://github.com/finity69x2/nws_alerts/blob/master/lookup_options.md
 
 
-### If using use either a Zone or County Code:
+### If using either a Zone or County Code:
 
 1. Zone:
 
@@ -98,6 +102,6 @@ You can use the given code(s) in your config to get the alerts for the selected 
 
 In release 6.6 I've added "NWSCode" to the Alert list as an additional way to filter alerts. It may make it easier to filter using the code than needing to search thru text strings as I do now in my example packages.
 
-For a full list of the NWS Even Codes see here:
+For a full list of the NWS Event Codes see here:
 
 https://vlab.noaa.gov/web/nws-common-alerting-protocol/cap-documentation#_eventcode_inclusion-16

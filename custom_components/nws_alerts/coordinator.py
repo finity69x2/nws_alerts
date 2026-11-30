@@ -24,6 +24,11 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 
+def _empty_alerts_data() -> dict[str, Any]:
+    """Return an empty alerts data structure."""
+    return {"state": 0, "alerts": [], "last_updated": datetime.now().isoformat()}
+
+
 class AlertsDataUpdateCoordinator(DataUpdateCoordinator):
     """Class to manage fetching NWS Alert data."""
 
@@ -88,10 +93,7 @@ class AlertsDataUpdateCoordinator(DataUpdateCoordinator):
 
     async def async_get_state(self, coords) -> dict:
         """Query API for status."""
-
-        zone_id = ""
-        gps_loc = ""
-        values = {"state": 0, "alerts": [], "last_updated": datetime.now().isoformat()}
+        values = _empty_alerts_data()
 
         if CONF_ZONE_ID in self._config.data:
             zone_id = self._config.data[CONF_ZONE_ID]
@@ -113,13 +115,8 @@ class AlertsDataUpdateCoordinator(DataUpdateCoordinator):
 
     async def async_get_alerts(self, zone_id: str = "", gps_loc: str = "") -> dict:
         """Query API for Alerts."""
-
         url = ""
-        alerts: dict[str, Any] = {
-            "state": 0,
-            "alerts": [],
-            "last_updated": datetime.now().isoformat(),
-        }
+        alerts = _empty_alerts_data()
         headers = {"User-Agent": self._user_agent, "Accept": "application/geo+json"}
         data = None
 
@@ -154,35 +151,34 @@ class AlertsDataUpdateCoordinator(DataUpdateCoordinator):
         alert_list: list[Any] = []
         for alert in features:
             try:
-                tmp_dict: dict[str, Any] = {}
+                props = alert["properties"]
+                event = props["event"]
+                headline = (
+                    props["parameters"]["NWSheadline"][0]
+                    if "NWSheadline" in props["parameters"]
+                    else event
+                )
 
-                # Generate stable Alert ID
-                alert_id = await self.generate_id(alert["id"])
-
-                tmp_dict["Event"] = alert["properties"]["event"]
-                tmp_dict["ID"] = alert_id
-                tmp_dict["URL"] = alert["id"]
-
-                event = alert["properties"]["event"]
-                if "NWSheadline" in alert["properties"]["parameters"]:
-                    tmp_dict["Headline"] = alert["properties"]["parameters"]["NWSheadline"][0]
-                else:
-                    tmp_dict["Headline"] = event
-
-                tmp_dict["Type"] = alert["properties"]["messageType"]
-                tmp_dict["NWSCode"] = alert["properties"]["eventCode"]["NationalWeatherService"][0]
-                tmp_dict["Status"] = alert["properties"]["status"]
-                tmp_dict["Severity"] = alert["properties"]["severity"]
-                tmp_dict["Certainty"] = alert["properties"]["certainty"]
-                tmp_dict["Sent"] = alert["properties"]["sent"]
-                tmp_dict["Onset"] = alert["properties"]["onset"]
-                tmp_dict["Expires"] = alert["properties"]["expires"]
-                tmp_dict["Ends"] = alert["properties"]["ends"]
-                tmp_dict["AreasAffected"] = alert["properties"]["areaDesc"]
-                tmp_dict["Description"] = alert["properties"]["description"]
-                tmp_dict["Instruction"] = alert["properties"]["instruction"]
-
-                alert_list.append(tmp_dict)
+                alert_list.append(
+                    {
+                        "Event": event,
+                        "ID": await self.generate_id(alert["id"]),
+                        "URL": alert["id"],
+                        "Headline": headline,
+                        "Type": props["messageType"],
+                        "NWSCode": props["eventCode"]["NationalWeatherService"][0],
+                        "Status": props["status"],
+                        "Severity": props["severity"],
+                        "Certainty": props["certainty"],
+                        "Sent": props["sent"],
+                        "Onset": props["onset"],
+                        "Expires": props["expires"],
+                        "Ends": props["ends"],
+                        "AreasAffected": props["areaDesc"],
+                        "Description": props["description"],
+                        "Instruction": props["instruction"],
+                    }
+                )
             except (KeyError, TypeError) as error:
                 _LOGGER.warning("Error parsing alert data: %s. Skipping this alert.", error)
                 continue
