@@ -131,7 +131,7 @@ class AlertsDataUpdateCoordinator(DataUpdateCoordinator):
             if r.status == 200:
                 data = await r.json()
             else:
-                msg = f"Problem updating NWS data: ({r.status}) - {r.reason}"
+                msg = f"Problem updating NWS data: ({r.status}) - {getattr(r, 'reason', '')}"
                 _LOGGER.warning(msg)
                 raise UpdateFailed(msg)
 
