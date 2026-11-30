@@ -51,8 +51,8 @@ class NWSAlertSensor(NWSAlertEntity, RestoreEntity):
         """Initialize the sensor."""
         super().__init__(hass, entry)
         self._key = sensor_description.key
-        self._restored_state: Any = None
-        self._restored_alerts: list[Any] | None = None
+        self._restored_state: str | int | None = None
+        self._restored_alerts: list[dict[str, Any]] | None = None
 
         self._attr_icon = sensor_description.icon
         self._attr_name = f"{entry.data[CONF_NAME]} {sensor_description.name}"

@@ -19,7 +19,11 @@ class NWSAlertEntity(CoordinatorEntity):
 
     @property
     def available(self) -> bool:
-        """Keep entity available across transient API failures."""
+        """Keep entity available across transient API failures.
+
+        Sensors retain their last known good state while the diagnostic
+        connectivity binary sensor surfaces API poll failures.
+        """
         return True
 
     @property
