@@ -68,6 +68,7 @@ class AlertsDataUpdateCoordinator(DataUpdateCoordinator):
             try:
                 data = await self.update_alerts(coords)
             except Exception as error:
+                _LOGGER.warning("Error fetching NWS Alerts data: %s", error)
                 raise UpdateFailed(error) from error
             _LOGGER.debug("Data: %s", data)
             return data
