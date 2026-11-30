@@ -43,6 +43,43 @@ SENSOR_TYPES: Final[dict[str, SensorEntityDescription]] = {
 _LOGGER = logging.getLogger(__name__)
 
 
+def build_device_info(config_entry: ConfigEntry) -> DeviceInfo:
+    """Build device registry information from a config entry."""
+    config_data = config_entry.data
+
+    if CONF_ZONE_ID in config_data:
+        zone_id = config_data[CONF_ZONE_ID]
+        device_name = (
+            f"NWS Alerts (Zone: {zone_id[:20]}...)"
+            if len(zone_id) > 20
+            else f"NWS Alerts (Zone: {zone_id})"
+        )
+    elif CONF_GPS_LOC in config_data:
+        # Truncate GPS to 4 decimal places for readability (~11 meter precision)
+        gps = config_data[CONF_GPS_LOC]
+        try:
+            parts = gps.replace(" ", "").split(",")
+            lat = f"{float(parts[0]):.4f}"
+            lon = f"{float(parts[1]):.4f}"
+            device_name = f"NWS Alerts (GPS: {lat},{lon})"
+        except (ValueError, IndexError):
+            device_name = (
+                f"NWS Alerts (GPS: {gps[:25]}...)" if len(gps) > 25 else f"NWS Alerts (GPS: {gps})"
+            )
+    elif CONF_TRACKER in config_data:
+        tracker_name = config_data[CONF_TRACKER].split(".")[-1]
+        device_name = f"NWS Alerts (Tracker: {tracker_name})"
+    else:
+        device_name = "NWS Alerts"
+
+    return DeviceInfo(
+        entry_type=DeviceEntryType.SERVICE,
+        identifiers={(DOMAIN, config_entry.entry_id)},
+        manufacturer="NWS",
+        name=device_name,
+    )
+
+
 async def async_setup_entry(hass, entry, async_add_entities):
     """Sensor platform setup."""
     sensors = [NWSAlertSensor(hass, entry, sensor) for sensor in SENSOR_TYPES.values()]
@@ -121,40 +158,4 @@ class NWSAlertSensor(CoordinatorEntity, RestoreEntity):
     @property
     def device_info(self) -> DeviceInfo:
         """Return device registry information."""
-        config_data = self._config.data
-
-        # Create a more descriptive device name based on configuration
-        if CONF_ZONE_ID in config_data:
-            zone_id = config_data[CONF_ZONE_ID]
-            device_name = (
-                f"NWS Alerts (Zone: {zone_id[:20]}...)"
-                if len(zone_id) > 20
-                else f"NWS Alerts (Zone: {zone_id})"
-            )
-        elif CONF_GPS_LOC in config_data:
-            # Truncate GPS to 4 decimal places for readability (~11 meter precision)
-            gps = config_data[CONF_GPS_LOC]
-            try:
-                parts = gps.replace(" ", "").split(",")
-                lat = f"{float(parts[0]):.4f}"
-                lon = f"{float(parts[1]):.4f}"
-                device_name = f"NWS Alerts (GPS: {lat},{lon})"
-            except (ValueError, IndexError):
-                # Fallback if parsing fails
-                device_name = (
-                    f"NWS Alerts (GPS: {gps[:25]}...)"
-                    if len(gps) > 25
-                    else f"NWS Alerts (GPS: {gps})"
-                )
-        elif CONF_TRACKER in config_data:
-            tracker_name = config_data[CONF_TRACKER].split(".")[-1]  # Get entity name part
-            device_name = f"NWS Alerts (Tracker: {tracker_name})"
-        else:
-            device_name = "NWS Alerts"
-
-        return DeviceInfo(
-            entry_type=DeviceEntryType.SERVICE,
-            identifiers={(DOMAIN, self._config.entry_id)},
-            manufacturer="NWS",
-            name=device_name,
-        )
+        return build_device_info(self._config)

@@ -6,6 +6,7 @@ from unittest.mock import patch
 import pytest
 
 from custom_components.nws_alerts.const import COORDINATOR, DOMAIN
+from homeassistant.components.binary_sensor import DOMAIN as BINARY_SENSOR_DOMAIN
 from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN
 from tests.conftest import ZONE_URL, load_fixture, setup_integration
 from tests.const import CONFIG_DATA
@@ -39,8 +40,14 @@ def _alerts_state(hass):
     return hass.states.get(entity_id).state
 
 
+def _api_status_state(hass):
+    entity_id = next(iter(hass.states.async_entity_ids(BINARY_SENSOR_DOMAIN)))
+    return hass.states.get(entity_id).state
+
+
 async def _refresh_and_assert_failed(hass, coordinator, message):
-    """Refresh, then check the old data survived and the sensor stayed available."""
+    """Refresh, then check the old data survived, sensor stayed available, and API status is off."""
+    assert _api_status_state(hass) == "on"
     before = dict(coordinator.data)
     await coordinator.async_refresh()
     await hass.async_block_till_done()
@@ -48,6 +55,7 @@ async def _refresh_and_assert_failed(hass, coordinator, message):
     assert message in str(coordinator.last_exception)
     assert coordinator.data == before
     assert _alerts_state(hass) == "2"
+    assert _api_status_state(hass) == "off"
 
 
 @pytest.mark.parametrize(
