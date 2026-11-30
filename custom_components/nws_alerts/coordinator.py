@@ -167,6 +167,7 @@ class AlertsDataUpdateCoordinator(DataUpdateCoordinator):
                         "Headline": headline,
                         "Type": props["messageType"],
                         "NWSCode": props["eventCode"]["NationalWeatherService"][0],
+                        "VTEC": props["parameters"].get("VTEC", []),
                         "Status": props["status"],
                         "Severity": props["severity"],
                         "Certainty": props["certainty"],
