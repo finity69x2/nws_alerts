@@ -226,7 +226,7 @@ class NWSAlertsFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         return NWSAlertsOptionsFlow(config_entry)
 
 
-_OPTIONS_FORM_MAP = (
+_OPTIONS_FORM_MAP: tuple[tuple[str, str, Any, dict[str, str] | None], ...] = (
     (CONF_GPS_LOC, "gps_loc", _get_schema_gps, None),
     (CONF_ZONE_ID, "zone", _get_schema_zone, {"id_url": ID_URL}),
     (CONF_TRACKER, "gps_tracker", _get_schema_tracker, None),
