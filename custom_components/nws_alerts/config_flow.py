@@ -208,9 +208,7 @@ class NWSAlertsFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             "gps_loc", _get_schema_gps, user_input, {CONF_GPS_LOC: gps_loc}
         )
 
-    async def async_step_zone(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
+    async def async_step_zone(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Handle a flow initialized by the user."""
         zone_list = await _get_zone_list(self)
         return await self._async_handle_step(
