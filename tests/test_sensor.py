@@ -2,9 +2,12 @@
 
 import pytest
 
+from custom_components.nws_alerts.const import COORDINATOR, DOMAIN
+from custom_components.nws_alerts.sensor import SENSOR_TYPES, NWSAlertSensor
 from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN
 from homeassistant.helpers import entity_registry as er
 from tests.conftest import setup_integration
+from tests.const import CONFIG_DATA_BAD
 
 pytestmark = pytest.mark.asyncio
 
@@ -63,3 +66,31 @@ async def test_sensor(hass, mock_api):
     assert state.attributes["Alerts"][0]["ID"] == "7681487b-41c6-0308-1a00-3cade72982c1"
     entity_registry = er.async_get(hass)
     assert entity_registry.async_get(alerts_entity_id)
+
+
+async def test_sensor_edge_cases(hass, mock_api):
+    """Test sensor None/missing coordinator data and device_info fallbacks."""
+    entry = await setup_integration(hass, data=CONFIG_DATA_BAD)
+    coordinator = hass.data[DOMAIN][entry.entry_id][COORDINATOR]
+    sensor = NWSAlertSensor(hass, entry, SENSOR_TYPES["state"])
+
+    # Fallback device name when no zone/gps/tracker key is present
+    assert sensor.device_info["name"] == "NWS Alerts"
+
+    # coordinator.data is None
+    coordinator.data = None
+    assert sensor.state is None
+    assert sensor.extra_state_attributes == {}
+
+    # coordinator.data missing the sensor's key
+    coordinator.data = {}
+    assert sensor.state is None
+
+    # Unparseable GPS string falls back cleanly in device_info
+    bad_gps_entry = await setup_integration(
+        hass,
+        data={"name": "Bad GPS", "gps_loc": "not_a_coordinate", "interval": 1, "timeout": 120},
+        version=2,
+    )
+    bad_gps_sensor = NWSAlertSensor(hass, bad_gps_entry, SENSOR_TYPES["state"])
+    assert bad_gps_sensor.device_info["name"] == "NWS Alerts (GPS: not_a_coordinate)"

@@ -111,6 +111,14 @@ async def test_malformed_feature_is_skipped(hass, mock_api, caplog):
     assert "Skipping this alert" in caplog.text
 
 
+async def test_http_error_fails_update(hass, mock_api):
+    """A non-200 HTTP response fails the update instead of reporting zero alerts."""
+    coordinator = await _setup(hass, CONFIG_DATA)
+    mock_api.clear()
+    mock_api.get(ZONE_URL, status=500, reason="Internal Server Error")
+    await _refresh_and_assert_failed(hass, coordinator, "Problem updating NWS data: (500)")
+
+
 async def test_tracker_without_coordinates_fails_update(hass, mock_api):
     """A tracker that loses its GPS attributes fails the update instead of reporting zero alerts."""
     hass.states.async_set(
