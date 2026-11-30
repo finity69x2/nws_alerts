@@ -95,8 +95,8 @@ def _get_schema_tracker(hass: Any, user_input: dict | None, default_dict: dict) 
 def _get_entities(
     hass: HomeAssistant,
     domain: str,
-    search: list[str] = [],
-    extra_entities: list[str] = [],
+    search: list[str] | None = None,
+    extra_entities: list[str] | None = None,
 ) -> list[str]:
     data = ["(none)"]
 
