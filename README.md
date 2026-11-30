@@ -14,7 +14,7 @@ The sensor that is created can be used in my ["NWS Alerts" packages](packages/).
 
 You can also display the generated alerts in your frontend. For example usage see [lovelace/alerts_tab.yaml](lovelace/alerts_tab.yaml).
 
-Additionally, there is a very nice dashboard card created by another user (@seevee) for use in displaying the sensor data in your frontend. The card is located [here](https://github.com/seevee/weather_alerts_card) and can be installed into Home Assistant via the Marketplace (search for "weather alerts card"). 
+Additionally, there is a very nice dashboard card created by another user (@seevee) for use in displaying the sensor data in your frontend. The card is located [here](https://github.com/seevee/weather_alerts_card) and can be installed into Home Assistant via the Marketplace (search for "weather alerts card").
 
 And just to clarify, I'm not the creator or maintainer of that card so any issues or feature requests should be directed to their GitHub page and not here.
 
@@ -42,7 +42,7 @@ Or install manually through the Marketplace UI:
 
 
 After installing the integration into Home Assistant either manually or via the Marketplace you can then configure it using the instructions in the following section.
-  
+
 ## Configuration:
 
 Go to "Settings" > "Devices & Services" and in the "Integrations" tab click on "+Add Integration" in the bottom right corner
@@ -56,29 +56,29 @@ Search for "NWS Alerts" in the list of integrations and follow the UI prompts to
 
 1. Zone:
 
-    * Open [NWS GIS Viewer](https://viewer.weather.noaa.gov). This is an interactive GIS map. 
-   
+    * Open [NWS GIS Viewer](https://viewer.weather.noaa.gov). This is an interactive GIS map.
+
     * When the map loads find the 'Layers' button toward the top right of the browser window. I recommend using the 'Clear Layers' button first.
 
     * Enable 'Reference Layers' -> 'Surface Weather Forecast Zones' -> 'Public Weather Forecast Zones'
-	
+
 	* Find your zone ID on the map.
-	
+
 	* To use the zone id code you will need to modify it as follows:
-	  
+
 	  - The state abbreviation from the zone id followed by 'Z' then the three digit numerical portion of the zone id.
 	  - For example if the zone id is IN009 the code you will use is INZ009
-	  
+
 2. County:
 
    * Go to https://www.weather.gov/pimar/FIPSCodes
-   
+
    * Find your state then click on the 'jpg' link in the far right column
-   
+
    * Look in the map to find your county.
-   
+
    * To use the county id code you will need to modify it as follows:
-	  
+
 	  - Use the two letter USPS state abbreviation followed by 'C' then the last three digits of the county id.
 	  - For example if the county id is 18033 the code you will use is INC033 (18 is the state code for indiana)
 

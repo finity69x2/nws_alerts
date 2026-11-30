@@ -4,7 +4,6 @@ import pathlib
 from typing import Any
 from unittest.mock import patch
 
-from aioresponses import aioresponses
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -39,13 +38,6 @@ def skip_notifications_fixture():
         yield
 
 
-@pytest.fixture
-def mock_aioclient():
-    """Fixture to mock aioclient calls."""
-    with aioresponses() as m:
-        yield m
-
-
 def get_fixture_path(filename: str, integration: str | None = None) -> pathlib.Path:
     """Get path of fixture."""
     if integration is None and "/" in filename and not filename.startswith("helpers/"):
@@ -63,7 +55,7 @@ def load_fixture(filename: str, integration: str | None = None) -> str:
 
 
 @pytest.fixture(name="mock_api")
-def mock_api(mock_aioclient):
+def mock_api(aioclient_mock):
     """Mock NWS Alerts API responses."""
     endpoints = (
         (ZONE_URL, "api.json"),
@@ -71,13 +63,12 @@ def mock_api(mock_aioclient):
         (COUNT_URL, "count_reply.json"),
     )
     for url, fixture in endpoints:
-        mock_aioclient.get(
+        aioclient_mock.get(
             url,
             status=200,
-            body=load_fixture(fixture),
-            repeat=True,
+            text=load_fixture(fixture),
         )
-    return mock_aioclient
+    return aioclient_mock
 
 
 async def setup_integration(

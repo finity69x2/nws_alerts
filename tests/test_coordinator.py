@@ -71,8 +71,8 @@ async def _refresh_and_assert_failed(hass, coordinator, message):
 async def test_bad_200_body_fails_update(hass, mock_api, body):
     """A 200 without a FeatureCollection is a failed update, not zero alerts."""
     coordinator = await _setup(hass, CONFIG_DATA)
-    mock_api.clear()
-    mock_api.get(ZONE_URL, status=200, body=json.dumps(body))
+    mock_api.clear_requests()
+    mock_api.get(ZONE_URL, status=200, text=json.dumps(body))
     await _refresh_and_assert_failed(hass, coordinator, "Unexpected NWS response")
 
 
@@ -86,8 +86,8 @@ async def test_attribute_error_fails_update(hass, mock_api):
 async def test_empty_features_is_zero_alerts(hass, mock_api):
     """An explicit empty features list is a confirmed zero-alert result."""
     coordinator = await _setup(hass, CONFIG_DATA)
-    mock_api.clear()
-    mock_api.get(ZONE_URL, status=200, body='{"type": "FeatureCollection", "features": []}')
+    mock_api.clear_requests()
+    mock_api.get(ZONE_URL, status=200, text='{"type": "FeatureCollection", "features": []}')
     await coordinator.async_refresh()
     await hass.async_block_till_done()
     assert coordinator.last_update_success is True
@@ -108,8 +108,8 @@ async def test_malformed_feature_is_skipped(hass, mock_api, caplog):
             good["features"][1],
         ],
     }
-    mock_api.clear()
-    mock_api.get(ZONE_URL, status=200, body=json.dumps(body))
+    mock_api.clear_requests()
+    mock_api.get(ZONE_URL, status=200, text=json.dumps(body))
     await coordinator.async_refresh()
     await hass.async_block_till_done()
     assert coordinator.last_update_success is True
@@ -122,8 +122,8 @@ async def test_malformed_feature_is_skipped(hass, mock_api, caplog):
 async def test_http_error_fails_update(hass, mock_api):
     """A non-200 HTTP response fails the update instead of reporting zero alerts."""
     coordinator = await _setup(hass, CONFIG_DATA)
-    mock_api.clear()
-    mock_api.get(ZONE_URL, status=500, reason="Internal Server Error")
+    mock_api.clear_requests()
+    mock_api.get(ZONE_URL, status=500)
     await _refresh_and_assert_failed(hass, coordinator, "Problem updating NWS data: (500)")
 
 

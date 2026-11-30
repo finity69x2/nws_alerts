@@ -104,15 +104,15 @@ async def test_get_entities_filtering(hass):
     assert entities == ["(none)", "device_tracker.phone", "device_tracker.extra"]
 
 
-async def test_get_zone_list(hass, mock_aioclient):
+async def test_get_zone_list(hass, aioclient_mock):
     """Test _get_zone_list returns comma-separated zone IDs or None on failure."""
     flow = SimpleNamespace(hass=hass)
     url = f"{API_ENDPOINT}/zones?point={hass.config.latitude},{hass.config.longitude}"
 
-    mock_aioclient.get(
+    aioclient_mock.get(
         url,
         status=200,
-        payload={
+        json={
             "features": [
                 {"properties": {"id": "AZZ540"}},
                 {"properties": {"id": "AZC013"}},
@@ -121,7 +121,8 @@ async def test_get_zone_list(hass, mock_aioclient):
     )
     assert await _get_zone_list(flow) == "AZZ540,AZC013"
 
-    mock_aioclient.get(url, status=500)
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(url, status=500)
     assert await _get_zone_list(flow) is None
 
 

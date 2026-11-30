@@ -3,51 +3,63 @@ name: CI
 on:
   workflow_dispatch:
   push:
+    branches:
+      - master
   pull_request:
   schedule:
     - cron: "0 7 1-28/7 * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 jobs:
   validate:
     runs-on: ubuntu-latest
     name: HACS & Hassfest
     steps:
-      - uses: actions/checkout@v6
-      - uses: hacs/action@main
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main
         with:
           category: integration
-      - uses: home-assistant/actions/hassfest@master
+      - uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235 # master
 
   lint:
     runs-on: ubuntu-latest
-    name: Lint
+    name: Prek & Lint
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          python-version: "3.13"
-      - run: pip install ruff
-      - run: ruff format --diff custom_components/ tests/
-      - run: ruff check custom_components/ tests/
+          python-version: "3.14"
+      - run: uvx prek run --all-files
 
   typecheck:
     runs-on: ubuntu-latest
     name: Type check
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          python-version: "3.13"
-      - run: pip install -r requirements_test.txt
-      - run: mypy custom_components/nws_alerts
+          python-version: "3.14"
+          enable-cache: true
+          cache-dependency-glob: "requirements_test.txt"
+      - run: uv venv && uv pip install -r requirements_test.txt
+      - run: uv run --no-sync mypy custom_components/nws_alerts
 
   test:
     runs-on: ubuntu-latest
     name: Test
+    needs: lint
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          python-version: "3.13"
-      - run: pip install -r requirements_test.txt
-      - run: pytest tests
+          python-version: "3.14"
+          enable-cache: true
+          cache-dependency-glob: "requirements_test.txt"
+      - run: uv venv && uv pip install -r requirements_test.txt
+      - run: uv run --no-sync pytest --cov=custom_components/nws_alerts --cov-report=term-missing tests

@@ -2,7 +2,7 @@
 #
 #   This is the package for NWS ALERTS USING THE CUSTOM COMPONENT
 #
-#   This is for use with the default sensor entity_id created with the integration version 4 or earlier 
+#   This is for use with the default sensor entity_id created with the integration version 4 or earlier
 #
 #################################################################################
 
@@ -27,14 +27,14 @@ binary_sensor:
           {% else %}
             mdi:weather-sunny
           {% endif %}
-      
+
 
 ############################## VARIABLE  #####################################
 
 
 ## this uses the hass_variable custom integration.
 ## you can install thru HACS or manually from https://github.com/Wibias/hass-variables
-## This custom integration isn't needed for the NWS Alerts integration to function 
+## This custom integration isn't needed for the NWS Alerts integration to function
 ## but I use it for my automations so that I can keep track of which alerts have been notified and/or announced
 
 variable:
@@ -48,7 +48,7 @@ variable:
 ########################  AUTOMATION  ###########################################
 
 automation:
- 
+
   - alias: NWS Alerts Update Event ID History
     id: nws_alerts_update_event_id_history
     initial_state: 'on'
@@ -91,7 +91,7 @@ automation:
               target:
                 entity_id: sensor.nws_alerts_event_ids
               data:
-                attributes: 
+                attributes:
                   history_1: >
                     {% set ns = namespace(ids=[]) %}
                     {% for x in range(0,states('sensor.nws_alerts')|int ) %}
@@ -128,12 +128,12 @@ automation:
                 {% set current_id_list = set(ns.ids) %}
                 {% set history_id_list = set( (states.sensor.nws_alerts_event_ids.attributes.values()| reject('match', 'nws_alerts_event_ids') | reject('match', 'None') | reject('match', 'unknown'))|list ) %}
                 {{ (current_id_list.difference(history_id_list)|list) | count == 0}}
-          
+
   ########################  PERSISTENT NOTIFICATIONS  ###########################################
 
-  ## This will send up to 3 persistent notifications for alerts. 
+  ## This will send up to 3 persistent notifications for alerts.
   ## If there are more than 3 alerts there will be a fourth notification to check the NWS for further information.
-              
+
   - alias: 'NWS Alerts Create Persistent Notifications'
     id: nws_alerts_create_persistent_notifications
     initial_state: 'on'
@@ -198,7 +198,7 @@ automation:
                     seconds: 2
             - if:
                 - "{{ (state_attr('sensor.nws_alerts', 'Alerts')[1].ID not in states.sensor.nws_alerts_event_ids.attributes.values()|list) and (state_attr('sensor.nws_alerts', 'Alerts')[1].ID != states('sensor.nws_alerts_event_ids')) }}"
-              then:  
+              then:
                 - service: script.nws_alerts_persistent_notification
                   data:
                     notification_id: "nwswxalert1"
@@ -235,20 +235,20 @@ automation:
           {{ (current_id_list.difference(history_id_list)|list) | count > 0 }}
       - condition: template
         value_template: >
-          {{ (state_attr('sensor.nws_alerts', 'Alerts')[0].ID not in states.sensor.nws_alerts_event_ids.attributes.values()|list) 
+          {{ (state_attr('sensor.nws_alerts', 'Alerts')[0].ID not in states.sensor.nws_alerts_event_ids.attributes.values()|list)
               and (state_attr('sensor.nws_alerts', 'Alerts')[0].ID != states('sensor.nws_alerts_event_ids')) }}
       - service: script.nws_alerts_persistent_notification
         data:
           notification_id: "nwswxalert4"
           title: More Than 3 New Alerts!
           message: Check your local National Weather Service for all current alerts!
-                
+
 
 ##########################  NOTIFICATIONS  ##########################################################################
-  
-  ## This will send up to 3 notifications for alerts. 
+
+  ## This will send up to 3 notifications for alerts.
   ## If there are more than 3 alerts there will be a fouth notification to check the NWS for further information.
-  
+
   - alias: NWS Alerts Notification Weather Alert
     id: nws_alerts_notification_weather_alert
     initial_state: 'on'
@@ -320,7 +320,7 @@ automation:
                 - delay:
                     seconds: 2
             - if:
-                - "{{ (state_attr('sensor.nws_alerts', 'Alerts')[1].ID not in states.sensor.nws_alerts_event_ids.attributes.values()|list) and (state_attr('sensor.nws_alerts', 'Alerts')[1].ID != states('sensor.nws_alerts_event_ids')) }}"            
+                - "{{ (state_attr('sensor.nws_alerts', 'Alerts')[1].ID not in states.sensor.nws_alerts_event_ids.attributes.values()|list) and (state_attr('sensor.nws_alerts', 'Alerts')[1].ID != states('sensor.nws_alerts_event_ids')) }}"
               then:
                 - service: script.turn_on
                   continue_on_error: true
@@ -362,7 +362,7 @@ automation:
           {{ (current_id_list.difference(history_id_list)|list) | count > 0 }}
       - condition: template
         value_template: >
-          {{ (state_attr('sensor.nws_alerts', 'Alerts')[0].ID not in states.sensor.nws_alerts_event_ids.attributes.values()|list) 
+          {{ (state_attr('sensor.nws_alerts', 'Alerts')[0].ID not in states.sensor.nws_alerts_event_ids.attributes.values()|list)
               and (state_attr('sensor.nws_alerts', 'Alerts')[0].ID != states('sensor.nws_alerts_event_ids')) }}
       - service: script.turn_on
         continue_on_error: true
@@ -373,9 +373,9 @@ automation:
             message: "NWS: More Than 3 New Alerts! Check your local National Weather Service for all current alerts!"
             sound: echo
 
-          
+
   ##############################  ANNOUNCEMENTS  ##############################################################
-    
+
 ## this is where you will determine which alerts are announced instead of simply being sent to a notification.
 ## it will announce every new alert that matches the criteria in the "test_list" even if there are more than one of the same type of alert
 ## (i.e. if there are two tornado warnings issued at the same time then you will get two announcements in a row for a tornado warning).
@@ -387,7 +387,7 @@ automation:
 ## lastly, I am calling two different scripts for announcements - one for very dangedrous weather (i.e. tornoados) that will play throughtout the house including the bedrooms
 ## and a different one for everything else that won't wake people up for, for example, a heat advisory.
 ## modify this to your desired requirements.
-    
+
   - alias: NWS Alerts Announce Weather Alert
     id: nws_alerts_announce_weather_alert
     initial_state: 'on'
@@ -627,21 +627,21 @@ automation:
                       {% endfor -%}
                       {{ ns_dict.events_dict[repeat.index - 1].id}}
                 - delay:
-                    minutes: 1                    
-      
+                    minutes: 1
+
   - alias: NWS Alerts Update Announced Event ID History
     id: nws_alerts_update_announced_event_id_history
     initial_state: 'on'
     trigger:
       - platform: state
         entity_id: sensor.nws_alerts_announced_ids
-        to: 
+        to:
     action:
       - service: variable.update_sensor
         target:
           entity_id: sensor.nws_alerts_announced_ids
         data:
-          attributes: 
+          attributes:
             history_1: "{{ states('sensor.nws_alerts_announced_ids') }}"
             history_2: "{{ state_attr('sensor.nws_alerts_announced_ids', 'history_1') }}"
             history_3: "{{ state_attr('sensor.nws_alerts_announced_ids', 'history_2') }}"
@@ -657,10 +657,10 @@ automation:
             history_13: "{{ state_attr('sensor.nws_alerts_announced_ids', 'history_12') }}"
             history_14: "{{ state_attr('sensor.nws_alerts_announced_ids', 'history_13') }}"
             history_15: "{{ state_attr('sensor.nws_alerts_announced_ids', 'history_14') }}"
-            
-            
+
+
 #################################  SCRIPT  ###################################
-          
+
 script:
   nws_alerts_persistent_notification:
     alias: NWS Alerts Persistent Notifications
@@ -695,7 +695,7 @@ script:
           volume_level: 0.9
       - service: notify.alexa_media
         data:
-          target: 
+          target:
             - media_player.basement_dot
             - media_player.bedroom_2_dot
             - media_player.big_room_dot
@@ -713,7 +713,7 @@ script:
       - service: notify.alexa_media
         data:
           message: "<audio src='https://<<your_media_file_url_here_>>/local/mp3/nws_alert_tone.mp3' />"
-          target: 
+          target:
             - media_player.basement_dot
             - media_player.bedroom_2_dot
             - media_player.big_room_dot
@@ -729,7 +729,7 @@ script:
       - delay: '00:00:25'
       - service: notify.alexa_media
         data:
-          target: 
+          target:
             - media_player.basement_dot
             - media_player.bedroom_2_dot
             - media_player.big_room_dot
@@ -745,7 +745,7 @@ script:
           message: "{{ message }}"
 
   nws_alerts_announce_thunderstorm_warning:
-    alias: NWS Alerts Announce Thunderstorm Warning  
+    alias: NWS Alerts Announce Thunderstorm Warning
     sequence:
       - service: media_player.volume_set
         data:
@@ -761,7 +761,7 @@ script:
           volume_level: 0.9
       - service: notify.alexa_media
         data:
-          target: 
+          target:
             - media_player.basement_dot
             - media_player.bedroom_2_dot
             - media_player.computer_room_dot
@@ -777,7 +777,7 @@ script:
       - service: notify.alexa_media
         data:
           message: "<audio src='https://<<your_media_file_url_here_>>.ui.nabu.casa/local/mp3/nws_alert_tone.mp3' />"
-          target: 
+          target:
             - media_player.basement_dot
             - media_player.bedroom_2_dot
             - media_player.computer_room_dot
@@ -791,7 +791,7 @@ script:
       - delay: '00:00:25'
       - service: notify.alexa_media
         data:
-          target: 
+          target:
             - media_player.basement_dot
             - media_player.bedroom_2_dot
             - media_player.computer_room_dot
