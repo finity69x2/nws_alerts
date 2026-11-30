@@ -3,9 +3,18 @@ name: CI
 on:
   workflow_dispatch:
   push:
+    branches:
+      - master
   pull_request:
   schedule:
     - cron: "0 7 1-28/7 * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 jobs:
   validate:
@@ -23,22 +32,21 @@ jobs:
     name: Lint
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.13"
-      - run: pip install ruff
-      - run: ruff format --diff custom_components/ tests/
-      - run: ruff check custom_components/ tests/
+      - uses: astral-sh/setup-uv@v6
+      - run: uvx ruff format --diff custom_components/ tests/
+      - run: uvx ruff check custom_components/ tests/
 
   typecheck:
     runs-on: ubuntu-latest
     name: Type check
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
+      - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.13"
-      - run: pip install -r requirements_test.txt
+          enable-cache: true
+          cache-dependency-glob: "requirements_test.txt"
+      - run: uv pip install --system -r requirements_test.txt
       - run: mypy custom_components/nws_alerts
 
   test:
@@ -46,8 +54,10 @@ jobs:
     name: Test
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
+      - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.13"
-      - run: pip install -r requirements_test.txt
-      - run: pytest tests
+          enable-cache: true
+          cache-dependency-glob: "requirements_test.txt"
+      - run: uv pip install --system -r requirements_test.txt
+      - run: pytest --cov=custom_components/nws_alerts --cov-report=term-missing tests
