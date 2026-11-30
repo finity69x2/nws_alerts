@@ -47,8 +47,8 @@ jobs:
           python-version: "3.14"
           enable-cache: true
           cache-dependency-glob: "requirements_test.txt"
-      - run: uv pip install --system -r requirements_test.txt
-      - run: mypy custom_components/nws_alerts
+      - run: uv venv && uv pip install -r requirements_test.txt
+      - run: uv run --no-sync mypy custom_components/nws_alerts
 
   test:
     runs-on: ubuntu-latest
@@ -61,5 +61,5 @@ jobs:
           python-version: "3.14"
           enable-cache: true
           cache-dependency-glob: "requirements_test.txt"
-      - run: uv pip install --system -r requirements_test.txt
-      - run: pytest --cov=custom_components/nws_alerts --cov-report=term-missing tests
+      - run: uv venv && uv pip install -r requirements_test.txt
+      - run: uv run --no-sync pytest --cov=custom_components/nws_alerts --cov-report=term-missing tests

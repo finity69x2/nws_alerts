@@ -2,7 +2,7 @@
 #
 #   This is the package for NWS ALERTS USING THE CUSTOM COMPONENT
 #
-#   This is for use with the default sensor entity_id created with the integration version 5 
+#   This is for use with the default sensor entity_id created with the integration version 5
 #
 #################################################################################
 
@@ -27,7 +27,7 @@ binary_sensor:
           {% else %}
             mdi:weather-sunny
           {% endif %}
-      
+
 
 ########################  AUTOMATION  ###########################################
 
@@ -58,7 +58,7 @@ automation:
           for_each: "{{ trigger.to_state.attributes.Alerts | reject('in', trigger.from_state.attributes.Alerts) | sort(attribute='ID') | list() }}"
     mode: queued
     initial_state: "on"
-    max: 10         
+    max: 10
 
 ###############################################################################
 
@@ -67,7 +67,7 @@ automation:
     trigger:
       - platform: state
         entity_id: sensor.nws_alerts
-    condition: 
+    condition:
       - condition: numeric_state
         entity_id: sensor.nws_alerts
         above: 0
@@ -93,7 +93,7 @@ automation:
 ## lastly, I am calling two different scripts for announcements - one for very dangerous weather (i.e. tornoados) that will play throughtout the house including the bedrooms
 ## and a different one for everything else that won't wake people up for, for example, a heat advisory.
 ## modify this to your desired requirements.
-    
+
   - alias: NWS - TTS Announcements
     id: nws_tts_announcements
     description: ""
@@ -166,7 +166,7 @@ script:
           volume_level: 0.9
       - service: notify.alexa_media
         data:
-          target: 
+          target:
             - media_player.basement_dot
             - media_player.bedroom_2_dot
             - media_player.computer_room_dot
@@ -181,7 +181,7 @@ script:
       - service: notify.alexa_media
         data:
           message: "<audio src='https://your_remote_access.ui.nabu.casa/local/mp3/nws_alert_tone.mp3' />"
-          target: 
+          target:
             - media_player.basement_dot
             - media_player.bedroom_2_dot
             - media_player.computer_room_dot
@@ -194,7 +194,7 @@ script:
       - delay: '00:00:25'
       - service: notify.alexa_media
         data:
-          target: 
+          target:
             - media_player.basement_dot
             - media_player.bedroom_2_dot
             - media_player.computer_room_dot
@@ -207,7 +207,7 @@ script:
           message: Attention!,,,Attention!,,,The National Weather Service Has issued a tornado warning for our area.
 
   nws_alerts_announce_thunderstorm_warning:
-    alias: NWS Alerts Announce Thunderstorm Warning  
+    alias: NWS Alerts Announce Thunderstorm Warning
     sequence:
       - service: media_player.volume_set
         data:
@@ -220,7 +220,7 @@ script:
           volume_level: 0.9
       - service: notify.alexa_media
         data:
-          target: 
+          target:
             - media_player.basement_dot
             - media_player.computer_room_dot
             - media_player.garage_dot
@@ -233,7 +233,7 @@ script:
       - service: notify.alexa_media
         data:
           message: "<audio src='https://your_remote_access.ui.nabu.casa/local/mp3/nws_alert_tone.mp3' />"
-          target: 
+          target:
             - media_player.basement_dot
             - media_player.computer_room_dot
             - media_player.garage_dot
@@ -244,7 +244,7 @@ script:
       - delay: '00:00:25'
       - service: notify.alexa_media
         data:
-          target: 
+          target:
             - media_player.basement_dot
             - media_player.computer_room_dot
             - media_player.garage_dot
