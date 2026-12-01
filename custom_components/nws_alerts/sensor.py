@@ -34,17 +34,19 @@ _LOGGER = logging.getLogger(__name__)
 
 
 def _filter_active_alerts(alerts: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Return alerts whose Expires timestamp has not passed.
+    """Return alerts whose effective end time has not passed.
 
-    Alerts without a valid Expires timestamp are retained fail-safe.
+    Prefer `Ends` when set and fall back to `Expires`, matching NWS
+    `/alerts/active` behavior where alerts remain listed until `Ends`.
+    Alerts without a valid timestamp are retained fail-safe.
     """
     now = dt_util.utcnow()
     active: list[dict[str, Any]] = []
     for alert in alerts:
-        expires = alert.get("Expires")
-        if isinstance(expires, str):
-            expires_dt = dt_util.parse_datetime(expires)
-            if expires_dt is not None and dt_util.as_utc(expires_dt) <= now:
+        cutoff = alert.get("Ends") or alert.get("Expires")
+        if isinstance(cutoff, str):
+            cutoff_dt = dt_util.parse_datetime(cutoff)
+            if cutoff_dt is not None and dt_util.as_utc(cutoff_dt) <= now:
                 continue
         active.append(alert)
     return active

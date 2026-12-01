@@ -175,19 +175,49 @@ async def test_expired_alerts_filtered_from_coordinator_data(hass, mock_api):
     sensor = NWSAlertSensor(hass, entry, SENSOR_TYPES["state"])
 
     now = datetime(2026, 7, 19, 12, 0, tzinfo=UTC)
-    expired_alert = {"Event": "Expired", "ID": "1", "Expires": "2026-07-19T11:59:59+00:00"}
-    active_alert = {"Event": "Active", "ID": "2", "Expires": "2026-07-19T13:00:00+00:00"}
-    missing_expires = {"Event": "No Expires", "ID": "3", "Expires": None}
-    bad_expires = {"Event": "Bad Expires", "ID": "4", "Expires": "not-a-timestamp"}
+    expired_alert = {
+        "Event": "Expired",
+        "ID": "1",
+        "Expires": "2026-07-19T11:59:59+00:00",
+        "Ends": None,
+    }
+    ends_passed_alert = {
+        "Event": "Ends Passed",
+        "ID": "2",
+        "Expires": "2026-07-19T10:00:00+00:00",
+        "Ends": "2026-07-19T11:30:00+00:00",
+    }
+    expires_passed_ends_ahead = {
+        "Event": "Gale Warning",
+        "ID": "3",
+        "Expires": "2026-07-19T11:00:00+00:00",
+        "Ends": "2026-07-19T18:00:00+00:00",
+    }
+    active_alert = {
+        "Event": "Active",
+        "ID": "4",
+        "Expires": "2026-07-19T13:00:00+00:00",
+        "Ends": None,
+    }
+    missing_expires = {"Event": "No Expires", "ID": "5", "Expires": None, "Ends": None}
+    bad_expires = {"Event": "Bad Expires", "ID": "6", "Expires": "not-a-timestamp"}
 
     coordinator.data = {
-        "state": 4,
-        "alerts": [expired_alert, active_alert, missing_expires, bad_expires],
+        "state": 6,
+        "alerts": [
+            expired_alert,
+            ends_passed_alert,
+            expires_passed_ends_ahead,
+            active_alert,
+            missing_expires,
+            bad_expires,
+        ],
     }
 
     with patch("custom_components.nws_alerts.sensor.dt_util.utcnow", return_value=now):
-        assert sensor.state == 3
+        assert sensor.state == 4
         assert sensor.extra_state_attributes["Alerts"] == [
+            expires_passed_ends_ahead,
             active_alert,
             missing_expires,
             bad_expires,
