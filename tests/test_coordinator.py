@@ -1,5 +1,6 @@
 """Test coordinator error handling (issue #147)."""
 
+from datetime import UTC, datetime
 import json
 from unittest.mock import patch
 
@@ -12,6 +13,17 @@ from tests.conftest import ZONE_URL, load_fixture, setup_integration
 from tests.const import CONFIG_DATA
 
 pytestmark = pytest.mark.asyncio
+
+
+@pytest.fixture(autouse=True)
+def freeze_utcnow():
+    """Keep api.json fixture alerts (2024-07-19) active during coordinator tests."""
+    with patch(
+        "custom_components.nws_alerts.sensor.dt_util.utcnow",
+        return_value=datetime(2024, 7, 18, 20, 0, tzinfo=UTC),
+    ):
+        yield
+
 
 TRACKER = "device_tracker.test"
 CONFIG_DATA_TRACKER = {"name": "NWS Alerts", "tracker": TRACKER}
@@ -45,8 +57,10 @@ def _api_status_state(hass):
     return hass.states.get(entity_id).state
 
 
-async def _refresh_and_assert_failed(hass, coordinator, message):
-    """Refresh, then check the old data survived, sensor stayed available, and API status is off."""
+async def _refresh_and_assert_failed(
+    hass, coordinator, message, *, expected_alerts_state: str = "2"
+):
+    """Refresh, then check the old data survived, expected sensor state, and API status is off."""
     assert _api_status_state(hass) == "on"
     before = dict(coordinator.data)
     await coordinator.async_refresh()
@@ -54,7 +68,7 @@ async def _refresh_and_assert_failed(hass, coordinator, message):
     assert coordinator.last_update_success is False
     assert message in str(coordinator.last_exception)
     assert coordinator.data == before
-    assert _alerts_state(hass) == "2"
+    assert _alerts_state(hass) == expected_alerts_state
     assert _api_status_state(hass) == "off"
 
 
@@ -134,4 +148,6 @@ async def test_tracker_without_coordinates_fails_update(hass, mock_api):
     )
     coordinator = await _setup(hass, CONFIG_DATA_TRACKER)
     hass.states.async_set(TRACKER, "not_home", {"source_type": "gps"})
-    await _refresh_and_assert_failed(hass, coordinator, "no GPS coordinates")
+    await _refresh_and_assert_failed(
+        hass, coordinator, "no GPS coordinates", expected_alerts_state="unavailable"
+    )

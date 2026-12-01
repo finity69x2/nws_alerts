@@ -8,7 +8,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_ATTRIBUTION, CONF_NAME
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.restore_state import RestoreEntity
-from homeassistant.util import slugify
+from homeassistant.util import dt as dt_util, slugify
 
 from .const import ATTRIBUTION, CONF_GPS_LOC, CONF_TRACKER, CONF_ZONE_ID, DEFAULT_ICON
 from .entity import NWSAlertEntity
@@ -31,6 +31,25 @@ SENSOR_TYPES: Final[dict[str, SensorEntityDescription]] = {
 # ---------------------------------------------------------
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _filter_active_alerts(alerts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return alerts whose effective end time has not passed.
+
+    Prefer `Ends` when set and fall back to `Expires`, matching NWS
+    `/alerts/active` behavior where alerts remain listed until `Ends`.
+    Alerts without a valid timestamp are retained fail-safe.
+    """
+    now = dt_util.utcnow()
+    active: list[dict[str, Any]] = []
+    for alert in alerts:
+        cutoff = alert.get("Ends") or alert.get("Expires")
+        if isinstance(cutoff, str):
+            cutoff_dt = dt_util.parse_datetime(cutoff)
+            if cutoff_dt is not None and dt_util.as_utc(cutoff_dt) <= now:
+                continue
+        active.append(alert)
+    return active
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -69,8 +88,33 @@ class NWSAlertSensor(NWSAlertEntity, RestoreEntity):
                 self._restored_alerts = last_state.attributes["Alerts"]
 
     @property
+    def available(self) -> bool:
+        """Return availability of the sensor.
+
+        Tracker-mode sensors stay fail-closed because a moving location's prior
+        alerts are not valid when GPS coordinates are unavailable or a poll fails.
+        """
+        if CONF_TRACKER in self._config.data:
+            return self.coordinator.last_update_success
+        return super().available
+
+    def _active_alerts(self) -> list[dict[str, Any]] | None:
+        """Return non-expired alerts from coordinator or restored state."""
+        if self.coordinator.data is not None:
+            if "alerts" in self.coordinator.data:
+                return _filter_active_alerts(self.coordinator.data["alerts"])
+            return None
+        if self._restored_alerts is not None:
+            return _filter_active_alerts(self._restored_alerts)
+        return None
+
+    @property
     def state(self) -> Any:
         """Return the state of the sensor."""
+        if self._key == "state":
+            active_alerts = self._active_alerts()
+            if active_alerts is not None:
+                return len(active_alerts)
         if self.coordinator.data is not None and self._key in self.coordinator.data:
             return self.coordinator.data[self._key]
         return self._restored_state
@@ -80,11 +124,15 @@ class NWSAlertSensor(NWSAlertEntity, RestoreEntity):
         """Return the state message."""
         attrs: dict[str, Any] = {}
         if self.coordinator.data is None:
-            if self._key == "state" and self._restored_alerts is not None:
-                attrs["Alerts"] = self._restored_alerts
+            if self._key == "state":
+                active_alerts = self._active_alerts()
+                if active_alerts is not None:
+                    attrs["Alerts"] = active_alerts
             return attrs
-        if "alerts" in self.coordinator.data and self._key == "state":
-            attrs["Alerts"] = self.coordinator.data["alerts"]
+        if self._key == "state":
+            active_alerts = self._active_alerts()
+            if active_alerts is not None:
+                attrs["Alerts"] = active_alerts
 
         # Add configuration information for diagnostics
         config_data = self._config.data

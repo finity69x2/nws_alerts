@@ -1,9 +1,11 @@
 """Test NWS Alerts Sensors."""
 
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from custom_components.nws_alerts.binary_sensor import NWSAlertStatusBinarySensor
 from custom_components.nws_alerts.const import COORDINATOR, DOMAIN
 from custom_components.nws_alerts.sensor import SENSOR_TYPES, NWSAlertSensor
 from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN
@@ -17,7 +19,11 @@ pytestmark = pytest.mark.asyncio
 
 async def test_sensor(hass, mock_api):
     """Test sensors."""
-    await setup_integration(hass)
+    with patch(
+        "custom_components.nws_alerts.sensor.dt_util.utcnow",
+        return_value=datetime(2024, 7, 18, 20, 0, tzinfo=UTC),
+    ):
+        await setup_integration(hass)
 
     assert "nws_alerts" in hass.config.components
 
@@ -118,5 +124,126 @@ async def test_sensor_restore_state(hass, mock_api):
         await sensor.async_added_to_hass()
 
     assert sensor.available is True
-    assert sensor.state == "1"
+    assert sensor.state == 1
     assert sensor.extra_state_attributes["Alerts"] == restored_alerts
+
+
+async def test_tracker_sensor_unavailable_on_failure(hass, mock_api):
+    """Test tracker-mode sensors stay fail-closed while API Status stays available."""
+    hass.states.async_set(
+        "device_tracker.test_tracker",
+        "home",
+        {"source_type": "gps", "latitude": 33.4484, "longitude": -112.074},
+    )
+    tracker_entry = await setup_integration(
+        hass,
+        data={
+            "name": "NWS Tracker",
+            "tracker": "device_tracker.test_tracker",
+            "interval": 1,
+            "timeout": 120,
+        },
+        version=2,
+    )
+    tracker_coordinator = hass.data[DOMAIN][tracker_entry.entry_id][COORDINATOR]
+
+    tracker_sensor = NWSAlertSensor(hass, tracker_entry, SENSOR_TYPES["state"])
+    tracker_status = NWSAlertStatusBinarySensor(hass, tracker_entry)
+
+    tracker_coordinator.last_update_success = True
+    assert tracker_sensor.available is True
+    assert tracker_status.available is True
+    assert tracker_status.is_on is True
+
+    tracker_coordinator.last_update_success = False
+    assert tracker_sensor.available is False
+    assert tracker_status.available is True
+    assert tracker_status.is_on is False
+
+    # Fixed-location sensor remains available on poll failure
+    fixed_entry = await setup_integration(hass)
+    fixed_coordinator = hass.data[DOMAIN][fixed_entry.entry_id][COORDINATOR]
+    fixed_sensor = NWSAlertSensor(hass, fixed_entry, SENSOR_TYPES["state"])
+    fixed_coordinator.last_update_success = False
+    assert fixed_sensor.available is True
+
+
+async def test_expired_alerts_filtered_from_coordinator_data(hass, mock_api):
+    """Test expired alerts are dropped from held coordinator data."""
+    entry = await setup_integration(hass, data=CONFIG_DATA_BAD)
+    coordinator = hass.data[DOMAIN][entry.entry_id][COORDINATOR]
+    sensor = NWSAlertSensor(hass, entry, SENSOR_TYPES["state"])
+
+    now = datetime(2026, 7, 19, 12, 0, tzinfo=UTC)
+    expired_alert = {
+        "Event": "Expired",
+        "ID": "1",
+        "Expires": "2026-07-19T11:59:59+00:00",
+        "Ends": None,
+    }
+    ends_passed_alert = {
+        "Event": "Ends Passed",
+        "ID": "2",
+        "Expires": "2026-07-19T10:00:00+00:00",
+        "Ends": "2026-07-19T11:30:00+00:00",
+    }
+    expires_passed_ends_ahead = {
+        "Event": "Gale Warning",
+        "ID": "3",
+        "Expires": "2026-07-19T11:00:00+00:00",
+        "Ends": "2026-07-19T18:00:00+00:00",
+    }
+    active_alert = {
+        "Event": "Active",
+        "ID": "4",
+        "Expires": "2026-07-19T13:00:00+00:00",
+        "Ends": None,
+    }
+    missing_expires = {"Event": "No Expires", "ID": "5", "Expires": None, "Ends": None}
+    bad_expires = {"Event": "Bad Expires", "ID": "6", "Expires": "not-a-timestamp"}
+
+    coordinator.data = {
+        "state": 6,
+        "alerts": [
+            expired_alert,
+            ends_passed_alert,
+            expires_passed_ends_ahead,
+            active_alert,
+            missing_expires,
+            bad_expires,
+        ],
+    }
+
+    with patch("custom_components.nws_alerts.sensor.dt_util.utcnow", return_value=now):
+        assert sensor.state == 4
+        assert sensor.extra_state_attributes["Alerts"] == [
+            expires_passed_ends_ahead,
+            active_alert,
+            missing_expires,
+            bad_expires,
+        ]
+
+
+async def test_expired_alerts_filtered_from_restored_state(hass, mock_api):
+    """Test expired alerts are dropped from restored state on boot."""
+    entry = await setup_integration(hass, data=CONFIG_DATA_BAD)
+    coordinator = hass.data[DOMAIN][entry.entry_id][COORDINATOR]
+    coordinator.data = None
+
+    sensor = NWSAlertSensor(hass, entry, SENSOR_TYPES["state"])
+    sensor.hass = hass
+    now = datetime(2026, 7, 19, 12, 0, tzinfo=UTC)
+    restored_alerts = [
+        {"Event": "Expired Warning", "ID": "1", "Expires": "2026-07-19T10:00:00+00:00"},
+        {"Event": "Active Watch", "ID": "2", "Expires": "2026-07-19T14:00:00+00:00"},
+    ]
+    fake_last_state = State("sensor.nws_alerts_alerts", "2", {"Alerts": restored_alerts})
+
+    with patch.object(
+        sensor, "async_get_last_state", new_callable=AsyncMock, return_value=fake_last_state
+    ):
+        await sensor.async_added_to_hass()
+
+    with patch("custom_components.nws_alerts.sensor.dt_util.utcnow", return_value=now):
+        assert sensor.state == 1
+        assert sensor.extra_state_attributes["Alerts"] == [restored_alerts[1]]
