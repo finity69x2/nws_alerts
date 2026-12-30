@@ -86,7 +86,7 @@ async def test_sensor_edge_cases(hass, mock_api):
     sensor = NWSAlertSensor(hass, entry, SENSOR_TYPES["state"])
 
     # Fallback device name when no zone/gps/tracker key is present
-    assert sensor.device_info["name"] == "NWS Alerts"
+    assert sensor.device_info.name == "NWS Alerts"
 
     # coordinator.data is None
     coordinator.data = None
@@ -104,7 +104,7 @@ async def test_sensor_edge_cases(hass, mock_api):
         version=2,
     )
     bad_gps_sensor = NWSAlertSensor(hass, bad_gps_entry, SENSOR_TYPES["state"])
-    assert bad_gps_sensor.device_info["name"] == "NWS Alerts (GPS: not_a_coordinate)"
+    assert bad_gps_sensor.device_info.name == "NWS Alerts (GPS: not_a_coordinate)"
 
 
 async def test_sensor_restore_state(hass, mock_api):

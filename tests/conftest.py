@@ -5,12 +5,12 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.nws_alerts.const import API_ENDPOINT, DOMAIN
 from tests.const import CONFIG_DATA, CONFIG_DATA_3
 
-pytest_plugins = "pytest_homeassistant_custom_component"
+pytest_plugins = "pytest_homeassistant"
 
 COUNT_URL = f"{API_ENDPOINT}/alerts/active/count"
 ZONE_URL = f"{API_ENDPOINT}/alerts/active?zone={CONFIG_DATA['zone_id']}"

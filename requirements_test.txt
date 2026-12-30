@@ -1,5 +1,5 @@
-pytest-homeassistant-custom-component
-habluetooth<10
+pytest-homeassistant
+pytest-cov
 mypy
 pytest
 ruff
